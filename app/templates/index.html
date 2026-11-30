@@ -1,0 +1,1660 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Smart AI CCTV Attendance System</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <style>
+    @keyframes pulse-fast {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.5; transform: scale(1.1); }
+    }
+    .pulse-dot {
+      animation: pulse-fast 1.5s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+    }
+  </style>
+</head>
+<body class="bg-slate-900 text-slate-100 min-h-screen font-sans antialiased flex flex-col">
+
+  <!-- TOP NAVIGATION BAR -->
+  <header class="bg-slate-800/90 backdrop-blur border-b border-slate-700/80 sticky top-0 z-50">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+      <div class="flex items-center space-x-3">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-blue-600 to-indigo-500 flex items-center justify-center shadow-lg shadow-indigo-500/20">
+          <i class="fa-solid fa-video text-white text-lg"></i>
+        </div>
+        <div>
+          <div class="flex items-center space-x-2">
+            <h1 class="font-bold text-lg text-white tracking-tight">Smart Attendance AI</h1>
+            <span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-semibold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+              <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 pulse-dot mr-1.5"></span> Live CCTV
+            </span>
+          </div>
+          <p class="text-xs text-slate-400 hidden sm:block">Facial Recognition &amp; 30-Day Automated Excel Flusher</p>
+        </div>
+      </div>
+
+      <!-- Navigation Tabs -->
+      <nav class="hidden md:flex items-center space-x-1 bg-slate-950/40 p-1 rounded-xl border border-slate-800">
+        <button onclick="switchTab('cctv')" id="tab-btn-cctv" class="tab-btn px-4 py-2 rounded-lg text-sm font-medium transition-all bg-indigo-600 text-white shadow">
+          <i class="fa-solid fa-camera mr-2"></i>Live Monitor
+        </button>
+        <button onclick="switchTab('students')" id="tab-btn-students" class="tab-btn px-4 py-2 rounded-lg text-sm font-medium text-slate-400 hover:text-white transition-all">
+          <i class="fa-solid fa-users mr-2"></i>Students Directory
+        </button>
+        <button onclick="switchTab('monthly')" id="tab-btn-monthly" class="tab-btn px-4 py-2 rounded-lg text-sm font-medium text-slate-400 hover:text-white transition-all">
+          <i class="fa-solid fa-file-excel mr-2"></i>Monthly Sheet &amp; Flush
+        </button>
+        <button onclick="switchTab('settings')" id="tab-btn-settings" class="tab-btn px-4 py-2 rounded-lg text-sm font-medium text-slate-400 hover:text-white transition-all">
+          <i class="fa-solid fa-sliders mr-2"></i>Settings
+        </button>
+      </nav>
+
+      <!-- User Profile / Auth State -->
+      <div class="flex items-center space-x-3">
+        <div id="auth-logged-in" class="hidden items-center space-x-3">
+          <div class="text-right hidden sm:block">
+            <div id="nav-user-name" class="text-sm font-semibold text-slate-200">Admin</div>
+            <div id="nav-user-role" class="text-xs text-indigo-400 font-mono">System Administrator</div>
+          </div>
+          <button onclick="handleLogout()" class="p-2 rounded-lg bg-slate-700 hover:bg-rose-600 text-slate-300 hover:text-white transition" title="Sign Out">
+            <i class="fa-solid fa-arrow-right-from-bracket"></i>
+          </button>
+        </div>
+        <div id="auth-logged-out">
+          <button onclick="openAuthModal()" class="px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white font-medium text-sm transition shadow-lg shadow-indigo-600/30">
+            <i class="fa-solid fa-lock mr-2"></i>Sign In
+          </button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- MOBILE TABS -->
+  <div class="md:hidden bg-slate-800 border-b border-slate-700 px-4 py-2 flex justify-around text-xs">
+    <button onclick="switchTab('cctv')" class="tab-btn-mob py-1 px-2 text-indigo-400 font-bold" data-target="cctv">Monitor</button>
+    <button onclick="switchTab('students')" class="tab-btn-mob py-1 px-2 text-slate-400" data-target="students">Students</button>
+    <button onclick="switchTab('monthly')" class="tab-btn-mob py-1 px-2 text-slate-400" data-target="monthly">Monthly Excel</button>
+    <button onclick="switchTab('settings')" class="tab-btn-mob py-1 px-2 text-slate-400" data-target="settings">Settings</button>
+  </div>
+
+  <!-- MAIN CONTAINER -->
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 flex-1 w-full">
+
+    <!-- KPI STATS SUMMARY BAR -->
+    <div class="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+      <div class="bg-slate-800/80 rounded-2xl p-4 border border-slate-700/60 shadow-sm flex items-center justify-between">
+        <div>
+          <p class="text-xs font-medium text-slate-400 uppercase tracking-wider">Registered Students</p>
+          <h3 id="stat-total-students" class="text-2xl font-bold text-white mt-1">0</h3>
+        </div>
+        <div class="w-12 h-12 rounded-xl bg-blue-500/10 text-blue-400 flex items-center justify-center text-xl">
+          <i class="fa-solid fa-graduation-cap"></i>
+        </div>
+      </div>
+
+      <div class="bg-slate-800/80 rounded-2xl p-4 border border-slate-700/60 shadow-sm flex items-center justify-between">
+        <div>
+          <p class="text-xs font-medium text-slate-400 uppercase tracking-wider">Present Today</p>
+          <h3 id="stat-present-today" class="text-2xl font-bold text-emerald-400 mt-1">0</h3>
+        </div>
+        <div class="w-12 h-12 rounded-xl bg-emerald-500/10 text-emerald-400 flex items-center justify-center text-xl">
+          <i class="fa-solid fa-user-check"></i>
+        </div>
+      </div>
+
+      <div class="bg-slate-800/80 rounded-2xl p-4 border border-slate-700/60 shadow-sm flex items-center justify-between">
+        <div>
+          <p class="text-xs font-medium text-slate-400 uppercase tracking-wider">Attendance Rate</p>
+          <h3 id="stat-attendance-rate" class="text-2xl font-bold text-indigo-400 mt-1">0.0%</h3>
+        </div>
+        <div class="w-12 h-12 rounded-xl bg-indigo-500/10 text-indigo-400 flex items-center justify-center text-xl">
+          <i class="fa-solid fa-chart-pie"></i>
+        </div>
+      </div>
+
+      <div class="bg-slate-800/80 rounded-2xl p-4 border border-slate-700/60 shadow-sm flex items-center justify-between">
+        <div>
+          <p class="text-xs font-medium text-slate-400 uppercase tracking-wider">30-Day Retention</p>
+          <h3 id="stat-flush-countdown" class="text-2xl font-bold text-amber-400 mt-1">Active</h3>
+        </div>
+        <div class="w-12 h-12 rounded-xl bg-amber-500/10 text-amber-400 flex items-center justify-center text-xl">
+          <i class="fa-solid fa-calendar-check"></i>
+        </div>
+      </div>
+    </div>
+
+    <!-- ================= TAB 1: LIVE CCTV / WEBCAM MONITOR ================= -->
+    <section id="view-cctv" class="tab-view block space-y-5">
+
+      <!-- TOP RECORDING CONTROLLER & SUBJECT SELECTOR BAR -->
+      <div class="bg-slate-800/90 backdrop-blur rounded-2xl border border-slate-700/80 p-4 shadow-xl flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <!-- Recording Status & Timer -->
+        <div class="flex items-center space-x-3">
+          <div id="session-status-badge" class="flex items-center px-3.5 py-1.5 rounded-xl text-xs font-bold border transition-all bg-amber-500/10 text-amber-400 border-amber-500/30">
+            <span id="session-dot" class="w-2.5 h-2.5 rounded-full bg-amber-400 mr-2"></span>
+            <span id="session-text">STANDBY (RECORDING PAUSED)</span>
+          </div>
+          <div id="session-timer-wrap" class="hidden font-mono text-xs text-rose-400 font-semibold bg-rose-500/10 px-3 py-1.5 rounded-xl border border-rose-500/20 items-center">
+            <span class="w-2 h-2 rounded-full bg-rose-500 pulse-dot mr-2"></span>
+            <span id="session-timer">00:00:00</span>
+          </div>
+        </div>
+
+        <!-- Subject Selection & Start/Stop Controls -->
+        <div class="flex flex-wrap items-center gap-3">
+          <div class="flex items-center space-x-2">
+            <label class="text-xs font-semibold text-slate-400 uppercase tracking-wide flex items-center">
+              <i class="fa-solid fa-book-open text-indigo-400 mr-1.5"></i> Subject:
+            </label>
+            <select id="session-subject-select" onchange="handleSubjectChange()" class="px-3 py-2 bg-slate-900 border border-slate-700 rounded-xl text-xs text-slate-200 focus:outline-none focus:border-indigo-500 font-medium">
+              <option value="General">General</option>
+              <option value="Computer Networks">Computer Networks</option>
+              <option value="Operating Systems">Operating Systems</option>
+              <option value="Machine Learning">Machine Learning</option>
+              <option value="Database Systems">Database Systems</option>
+              <option value="Software Engineering">Software Engineering</option>
+              <option value="__NEW__">+ Add Custom Subject...</option>
+            </select>
+          </div>
+
+          <!-- Main Toggle Button -->
+          <button id="btn-toggle-recording" onclick="toggleAttendanceRecording()" class="px-5 py-2 rounded-xl text-xs font-bold transition flex items-center shadow-lg bg-emerald-600 hover:bg-emerald-500 text-white shadow-emerald-600/25">
+            <i class="fa-solid fa-play mr-2"></i> Start Attendance Recording
+          </button>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+
+        <!-- CAMERA STREAM COLUMN -->
+        <div class="lg:col-span-2 space-y-4">
+          <div class="bg-slate-800 rounded-2xl border border-slate-700 overflow-hidden shadow-xl">
+            <!-- Camera Header Controls -->
+            <div class="px-5 py-3.5 bg-slate-800/90 border-b border-slate-700/80 flex flex-wrap items-center justify-between gap-3">
+              <div class="flex items-center space-x-2">
+                <i class="fa-solid fa-video text-indigo-400"></i>
+                <span class="font-semibold text-sm text-slate-200" id="current-stream-label">Primary CCTV Stream (RTSP/USB)</span>
+              </div>
+              <div class="flex items-center space-x-2">
+                <button onclick="setCameraMode('cctv')" id="btn-mode-cctv" class="px-3 py-1 rounded-lg text-xs font-medium bg-indigo-600 text-white transition">
+                  <i class="fa-solid fa-broadcast-tower mr-1"></i> CCTV Stream
+                </button>
+                <button onclick="setCameraMode('laptop')" id="btn-mode-laptop" class="px-3 py-1 rounded-lg text-xs font-medium bg-slate-700 hover:bg-slate-600 text-slate-300 transition">
+                  <i class="fa-solid fa-laptop mr-1"></i> Laptop Webcam
+                </button>
+              </div>
+            </div>
+
+            <!-- Video Player Viewport -->
+            <div class="relative bg-black flex items-center justify-center aspect-video overflow-hidden">
+              <!-- Mode A: Server CCTV MJPEG -->
+              <img id="cctv-stream-img" src="/video_feed" alt="CCTV Feed" class="w-full h-full object-contain" onerror="handleStreamError(this)" />
+
+              <!-- Mode B: Client-side Laptop Webcam Canvas -->
+              <div id="laptop-webcam-container" class="hidden absolute inset-0 w-full h-full flex items-center justify-center bg-black">
+                <video id="laptop-video" autoplay playsinline muted class="hidden"></video>
+                <img id="laptop-annotated-img" class="w-full h-full object-contain" alt="Laptop Stream" />
+                <div id="laptop-webcam-overlay" class="absolute bottom-4 left-4 bg-slate-900/80 backdrop-blur px-3 py-1.5 rounded-lg border border-slate-700 text-xs text-emerald-400 flex items-center">
+                  <span class="w-2 h-2 rounded-full bg-emerald-400 mr-2 pulse-dot"></span> In-Browser AI Processing
+                </div>
+              </div>
+
+              <!-- Stream Info Badge -->
+              <div class="absolute top-4 left-4 bg-slate-900/80 backdrop-blur border border-slate-700/80 rounded-lg px-3 py-1 text-xs font-mono text-slate-300 flex items-center space-x-2">
+                <span class="w-2 h-2 rounded-full bg-emerald-400 pulse-dot"></span>
+                <span id="stream-status-text">FPS: ~28 | AI LBPH: ACTIVE</span>
+              </div>
+            </div>
+
+            <!-- Camera Footer Status & Controls -->
+            <div class="px-5 py-3 bg-slate-800/60 border-t border-slate-700/60 flex items-center justify-between text-xs text-slate-400">
+              <div class="flex items-center space-x-2">
+                <i class="fa-solid fa-shield-halved text-emerald-400"></i>
+                <span>Automated anti-duplicate cooldown: 60s per student/subject</span>
+              </div>
+              <button onclick="refreshStream()" class="hover:text-white transition flex items-center space-x-1">
+                <i class="fa-solid fa-arrows-rotate"></i>
+                <span>Refresh Stream</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- REAL-TIME ATTENDANCE TICKER COLUMN -->
+        <div class="space-y-4">
+          <div class="bg-slate-800 rounded-2xl border border-slate-700 p-5 shadow-xl flex flex-col h-full max-h-[620px]">
+            <div class="flex flex-col gap-2 pb-3 border-b border-slate-700">
+              <div class="flex items-center justify-between">
+                <div class="flex items-center space-x-2">
+                  <i class="fa-solid fa-bell text-amber-400"></i>
+                  <h3 class="font-bold text-sm text-white">Live Attendance</h3>
+                </div>
+                <span id="ticker-count" class="text-xs bg-slate-700 text-slate-300 px-2 py-0.5 rounded-full font-mono">0 events</span>
+              </div>
+              <!-- Date and Subject Filters for Live Attendance -->
+              <div class="flex items-center gap-2 pt-1">
+                <select id="ticker-subject-filter" onchange="updateRecentAttendance()" class="flex-1 px-2.5 py-1.5 bg-slate-900 border border-slate-700 rounded-lg text-xs text-slate-200 focus:outline-none focus:border-indigo-500">
+                  <option value="All">All Subjects</option>
+                </select>
+                <input type="date" id="ticker-date-filter" onchange="updateRecentAttendance()" class="px-2 py-1.5 bg-slate-900 border border-slate-700 rounded-lg text-xs text-slate-200 focus:outline-none focus:border-indigo-500 font-mono" />
+              </div>
+            </div>
+
+            <!-- Recent Attendance Event Stream -->
+            <div id="attendance-ticker-list" class="flex-1 overflow-y-auto space-y-2.5 py-3 pr-1 text-sm">
+              <div class="text-center py-10 text-slate-500 text-xs">
+                <i class="fa-solid fa-face-smile text-2xl mb-2 block"></i>
+                Waiting for student faces in CCTV stream...
+              </div>
+            </div>
+
+            <!-- Manual Override Button -->
+            <div class="pt-3 border-t border-slate-700">
+              <button onclick="openManualCheckinModal()" class="w-full py-2 px-3 rounded-xl bg-slate-700 hover:bg-slate-600 text-slate-200 text-xs font-semibold transition flex items-center justify-center space-x-2">
+                <i class="fa-solid fa-user-plus"></i>
+                <span>Manual Attendance Override</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- ================= TAB 2: STUDENTS DIRECTORY & ENROLLMENT ================= -->
+    <section id="view-students" class="tab-view hidden space-y-6">
+      <div class="bg-slate-800 rounded-2xl border border-slate-700 p-6 shadow-xl">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 border-b border-slate-700">
+          <div>
+            <h2 class="text-xl font-bold text-white tracking-tight">Registered Students Directory</h2>
+            <p class="text-xs text-slate-400 mt-1">Manage enrolled students and ArcFace deep learning facial representations</p>
+          </div>
+          <button onclick="openEnrollStudentModal()" class="inline-flex items-center justify-center px-4 py-2.5 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white font-semibold text-sm transition shadow-lg shadow-indigo-600/25">
+            <i class="fa-solid fa-user-plus mr-2"></i> Enroll New Student
+          </button>
+        </div>
+
+        <!-- Filter Controls -->
+        <div class="flex flex-col sm:flex-row items-center gap-3 py-4">
+          <div class="relative flex-1 w-full">
+            <i class="fa-solid fa-search absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-sm"></i>
+            <input type="text" id="student-search-input" onkeyup="loadStudentsTable()" placeholder="Search by student name or roll number..." class="w-full pl-10 pr-4 py-2 bg-slate-900 border border-slate-700 rounded-xl text-sm text-slate-200 placeholder-slate-500 focus:outline-none focus:border-indigo-500" />
+          </div>
+          <select id="student-dept-filter" onchange="loadStudentsTable()" class="w-full sm:w-56 px-3 py-2 bg-slate-900 border border-slate-700 rounded-xl text-sm text-slate-200 focus:outline-none focus:border-indigo-500">
+            <option value="All">All Departments</option>
+            <option value="Computer Science">Computer Science</option>
+            <option value="Information Technology">Information Technology</option>
+            <option value="Electronics">Electronics</option>
+            <option value="Mechanical">Mechanical</option>
+            <option value="Civil">Civil</option>
+          </select>
+        </div>
+
+        <!-- Students Table -->
+        <div class="overflow-x-auto rounded-xl border border-slate-700/80">
+          <table class="w-full text-left text-sm text-slate-300">
+            <thead class="bg-slate-900/80 text-xs uppercase text-slate-400 font-semibold border-b border-slate-700">
+              <tr>
+                <th class="py-3 px-4">Student ID / Roll</th>
+                <th class="py-3 px-4">Full Name</th>
+                <th class="py-3 px-4">Department</th>
+                <th class="py-3 px-4">Year &amp; Div</th>
+                <th class="py-3 px-4">Registration Date</th>
+                <th class="py-3 px-4 text-center">Face Biometrics</th>
+                <th class="py-3 px-4 text-right">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="students-table-body" class="divide-y divide-slate-700/50">
+              <tr>
+                <td colspan="7" class="py-8 text-center text-slate-500">Loading students...</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= TAB 3: MONTHLY ATTENDANCE SHEET & 1-MONTH FLUSHER ================= -->
+    <section id="view-monthly" class="tab-view hidden space-y-6">
+      <div class="bg-slate-800 rounded-2xl border border-slate-700 p-6 shadow-xl">
+        <!-- Top Title & Action Bar -->
+        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-6 border-b border-slate-700">
+          <div>
+            <div class="flex items-center space-x-2">
+              <h2 class="text-xl font-bold text-white tracking-tight">Monthly Attendance Calculator &amp; Flusher</h2>
+              <span class="text-xs px-2 py-0.5 rounded bg-blue-500/10 text-blue-400 border border-blue-500/20 font-mono">Formula: (Days Present / Total Days) * 100%</span>
+            </div>
+            <p class="text-xs text-slate-400 mt-1">Data is calculated in spreadsheet format. Records older than 1 month can be safely flushed into archives with automated Excel export.</p>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2.5">
+            <select id="monthly-subject-picker" onchange="loadMonthlySummary()" class="px-3 py-2 bg-slate-900 border border-slate-700 rounded-xl text-sm text-slate-200 focus:outline-none focus:border-indigo-500">
+              <option value="All">All Subjects</option>
+            </select>
+            <input type="month" id="monthly-picker" onchange="loadMonthlySummary()" class="px-3 py-2 bg-slate-900 border border-slate-700 rounded-xl text-sm text-slate-200 focus:outline-none focus:border-indigo-500" />
+            <button onclick="downloadExcelReport()" class="inline-flex items-center px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-sm transition shadow-lg shadow-emerald-600/20">
+              <i class="fa-solid fa-file-excel mr-2"></i> Export to Excel (.xlsx)
+            </button>
+            <button onclick="confirmFlushData()" class="inline-flex items-center px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-semibold text-sm transition shadow-lg shadow-rose-600/20">
+              <i class="fa-solid fa-trash-can mr-2"></i> Flush Attendance (> 30 Days)
+            </button>
+          </div>
+        </div>
+
+        <!-- Monthly Insights Banner -->
+        <div class="grid grid-cols-2 md:grid-cols-4 gap-4 my-5">
+          <div class="bg-slate-900/60 p-3.5 rounded-xl border border-slate-700/60">
+            <span class="text-xs text-slate-400">Total Working Days</span>
+            <div id="month-stat-days" class="text-xl font-bold text-white mt-0.5">0</div>
+          </div>
+          <div class="bg-slate-900/60 p-3.5 rounded-xl border border-slate-700/60">
+            <span class="text-xs text-slate-400">Good Standing (&ge; 75%)</span>
+            <div id="month-stat-good" class="text-xl font-bold text-emerald-400 mt-0.5">0</div>
+          </div>
+          <div class="bg-slate-900/60 p-3.5 rounded-xl border border-slate-700/60">
+            <span class="text-xs text-slate-400">Warning (60 - 74%)</span>
+            <div id="month-stat-warning" class="text-xl font-bold text-amber-400 mt-0.5">0</div>
+          </div>
+          <div class="bg-slate-900/60 p-3.5 rounded-xl border border-slate-700/60">
+            <span class="text-xs text-slate-400">Defaulters (&lt; 60%)</span>
+            <div id="month-stat-defaulter" class="text-xl font-bold text-rose-400 mt-0.5">0</div>
+          </div>
+        </div>
+
+        <!-- Excel-Like Spreadsheet Grid -->
+        <div class="overflow-x-auto rounded-xl border border-slate-700/80 shadow-inner">
+          <table class="w-full text-left text-sm text-slate-300">
+            <thead class="bg-slate-900 text-xs uppercase text-slate-400 font-semibold border-b border-slate-700">
+              <tr>
+                <th class="py-3 px-4">Roll No</th>
+                <th class="py-3 px-4">Student Name</th>
+                <th class="py-3 px-4">Department</th>
+                <th class="py-3 px-4 text-center">Subject</th>
+                <th class="py-3 px-4 text-center">Total Working Days</th>
+                <th class="py-3 px-4 text-center">Days Present</th>
+                <th class="py-3 px-4 text-center">Days Absent</th>
+                <th class="py-3 px-4 text-right">Attendance %</th>
+                <th class="py-3 px-4 text-center">Status</th>
+              </tr>
+            </thead>
+            <tbody id="monthly-table-body" class="divide-y divide-slate-700/50">
+              <tr>
+                <td colspan="8" class="py-8 text-center text-slate-500">Loading monthly calculation...</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <!-- Flushed Historical Archives Section -->
+        <div class="mt-8 pt-6 border-t border-slate-700">
+          <div class="flex items-center justify-between mb-4">
+            <h3 class="text-md font-bold text-white flex items-center">
+              <i class="fa-solid fa-box-archive text-amber-400 mr-2"></i> Flushed 1-Month Archives Log
+            </h3>
+            <span class="text-xs text-slate-400">Permanent percentage summaries saved before raw data purge</span>
+          </div>
+          <div id="archives-container" class="space-y-2">
+            <p class="text-xs text-slate-500 italic">No past months flushed yet. Records are automatically preserved here upon 30-day flush.</p>
+          </div>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- ================= TAB 4: SETTINGS ================= -->
+    <section id="view-settings" class="tab-view hidden space-y-6">
+      <div class="bg-slate-800 rounded-2xl border border-slate-700 p-6 shadow-xl max-w-2xl mx-auto">
+        <h2 class="text-xl font-bold text-white pb-4 border-b border-slate-700">System &amp; CCTV Settings</h2>
+
+        <form id="settings-form" onsubmit="saveSettings(event)" class="space-y-5 pt-4">
+          <div>
+            <label class="block text-sm font-medium text-slate-300 mb-1">CCTV Stream URL / Camera Device Index</label>
+            <input type="text" id="setting-camera-url" class="w-full px-3.5 py-2.5 bg-slate-900 border border-slate-700 rounded-xl text-sm text-slate-200 focus:outline-none focus:border-indigo-500 font-mono" placeholder="0 or rtsp://admin:pass@192.168.1.100:554/ch0" />
+            <p class="text-xs text-slate-500 mt-1">Use <code class="text-indigo-400">0</code> for primary laptop webcam, or an RTSP/HTTP URL for your CCTV camera feed.</p>
+          </div>
+
+          <div>
+            <label class="block text-sm font-medium text-slate-300 mb-1">Camera Display Name</label>
+            <input type="text" id="setting-camera-name" class="w-full px-3.5 py-2.5 bg-slate-900 border border-slate-700 rounded-xl text-sm text-slate-200 focus:outline-none focus:border-indigo-500" placeholder="Main Entrance CCTV" />
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label class="block text-sm font-medium text-slate-300 mb-1">Attendance Cooldown (Seconds)</label>
+              <input type="number" id="setting-cooldown" min="10" max="600" class="w-full px-3.5 py-2.5 bg-slate-900 border border-slate-700 rounded-xl text-sm text-slate-200 focus:outline-none focus:border-indigo-500" />
+              <p class="text-xs text-slate-500 mt-1">Prevents marking the same student repeatedly within cooldown window.</p>
+            </div>
+            <div>
+              <label class="block text-sm font-medium text-slate-300 mb-1">Auto-Flush Retention (Days)</label>
+              <input type="number" id="setting-retention" min="7" max="365" class="w-full px-3.5 py-2.5 bg-slate-900 border border-slate-700 rounded-xl text-sm text-slate-200 focus:outline-none focus:border-indigo-500" value="30" />
+              <p class="text-xs text-slate-500 mt-1">Records older than this period are calculated &amp; flushed (1 Month = 30 Days).</p>
+            </div>
+          </div>
+
+          <div class="pt-4 flex justify-end">
+            <button type="submit" class="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-semibold text-sm transition shadow-lg shadow-indigo-600/30">
+              <i class="fa-solid fa-check mr-2"></i> Save Settings
+            </button>
+          </div>
+        </form>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- ================= MODALS ================= -->
+
+  <!-- 1. ENROLL STUDENT MODAL -->
+  <div id="modal-enroll" class="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm hidden items-center justify-center p-4">
+    <div class="bg-slate-800 border border-slate-700 rounded-2xl max-w-xl w-full p-6 shadow-2xl overflow-y-auto max-h-[90vh]">
+      <div class="flex items-center justify-between pb-4 border-b border-slate-700">
+        <h3 class="text-lg font-bold text-white flex items-center">
+          <i class="fa-solid fa-user-plus text-indigo-400 mr-2"></i> Enroll Student with Face Biometrics
+        </h3>
+        <button onclick="closeModal('modal-enroll')" class="text-slate-400 hover:text-white">
+          <i class="fa-solid fa-xmark text-lg"></i>
+        </button>
+      </div>
+
+      <form id="enroll-form" onsubmit="submitStudentEnrollment(event)" class="space-y-4 pt-4">
+        <div class="grid grid-cols-2 gap-4">
+          <div>
+            <label class="block text-xs font-semibold text-slate-400 uppercase mb-1">Roll / Student ID *</label>
+            <input type="text" id="enroll-id" required placeholder="e.g. CS2026-01" class="w-full px-3 py-2 bg-slate-900 border border-slate-700 rounded-xl text-sm text-slate-200 focus:border-indigo-500" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-400 uppercase mb-1">Full Name *</label>
+            <input type="text" id="enroll-name" required placeholder="e.g. Alex Johnson" class="w-full px-3 py-2 bg-slate-900 border border-slate-700 rounded-xl text-sm text-slate-200 focus:border-indigo-500" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-3 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-400 uppercase mb-1">Department</label>
+            <select id="enroll-dept" class="w-full px-3 py-2 bg-slate-900 border border-slate-700 rounded-xl text-sm text-slate-200 focus:border-indigo-500">
+              <option value="Computer Science">Computer Science</option>
+              <option value="Information Technology">IT</option>
+              <option value="Electronics">Electronics</option>
+              <option value="Mechanical">Mechanical</option>
+              <option value="Civil">Civil</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-400 uppercase mb-1">Year</label>
+            <select id="enroll-year" class="w-full px-3 py-2 bg-slate-900 border border-slate-700 rounded-xl text-sm text-slate-200 focus:border-indigo-500">
+              <option value="1st Year">1st Year</option>
+              <option value="2nd Year">2nd Year</option>
+              <option value="3rd Year">3rd Year</option>
+              <option value="4th Year">4th Year</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-400 uppercase mb-1">Division</label>
+            <select id="enroll-div" class="w-full px-3 py-2 bg-slate-900 border border-slate-700 rounded-xl text-sm text-slate-200 focus:border-indigo-500">
+              <option value="A">A</option>
+              <option value="B">B</option>
+              <option value="C">C</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- CAMERA FACE CAPTURE SECTION -->
+        <div class="bg-slate-900/80 p-4 rounded-xl border border-slate-700 space-y-3">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold text-slate-300 uppercase tracking-wider flex items-center">
+              <i class="fa-solid fa-camera mr-1.5 text-indigo-400"></i> Face Samples (Capture or Upload)
+            </span>
+            <span id="enroll-sample-count" class="text-xs font-mono text-indigo-400 font-semibold">0 / 5 samples captured</span>
+          </div>
+
+          <!-- Progress Bar -->
+          <div class="w-full bg-slate-800 rounded-full h-1.5 overflow-hidden">
+            <div id="enroll-progress-bar" class="bg-indigo-500 h-1.5 rounded-full transition-all duration-300" style="width: 0%"></div>
+          </div>
+
+          <!-- Video Viewport with Oval Face Guide & Countdown -->
+          <div class="relative aspect-video bg-black rounded-xl overflow-hidden flex items-center justify-center border border-slate-700/80">
+            <video id="enroll-webcam" autoplay playsinline muted class="w-full h-full object-cover hidden"></video>
+
+            <!-- Placeholder Before Camera Starts -->
+            <div id="enroll-webcam-placeholder" class="text-center p-6 text-slate-500 text-xs">
+              <i class="fa-solid fa-camera text-3xl mb-2 block text-slate-600"></i>
+              Click "Start Camera" to capture facial biometrics from laptop webcam
+            </div>
+
+            <!-- Oval Face Alignment Guide Overlay -->
+            <div id="enroll-guide-overlay" class="hidden absolute inset-0 pointer-events-none flex flex-col items-center justify-center">
+              <div class="w-40 h-52 rounded-[50%] border-2 border-dashed border-indigo-400 shadow-[0_0_20px_rgba(99,102,241,0.4)] flex items-center justify-center transition-all">
+                <span class="text-[10px] font-semibold text-indigo-300 bg-slate-950/80 px-2 py-0.5 rounded-full border border-indigo-500/30">Fit Face Here</span>
+              </div>
+              <p class="text-[10px] text-slate-300 mt-2 bg-slate-950/80 px-2.5 py-0.5 rounded-full border border-slate-800">
+                <i class="fa-solid fa-lightbulb text-amber-400 mr-1"></i> Look straight at camera with even lighting
+              </p>
+            </div>
+
+            <!-- Auto-Burst Countdown Overlay -->
+            <div id="enroll-countdown-overlay" class="hidden absolute inset-0 bg-black/60 backdrop-blur-xs flex flex-col items-center justify-center z-10">
+              <div id="enroll-countdown-number" class="text-6xl font-black text-indigo-400 animate-bounce">3</div>
+              <div id="enroll-countdown-text" class="text-xs font-semibold text-white mt-2">Get ready...</div>
+            </div>
+
+            <!-- Visual Flash Effect on Capture -->
+            <div id="enroll-flash" class="hidden absolute inset-0 bg-white opacity-80 pointer-events-none z-20"></div>
+          </div>
+
+          <!-- Camera Action Controls -->
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+            <button type="button" onclick="startEnrollCamera()" id="btn-start-enroll-cam" class="py-2 px-2.5 rounded-lg bg-slate-700 hover:bg-slate-600 text-xs font-semibold text-slate-200 transition flex items-center justify-center">
+              <i class="fa-solid fa-play mr-1.5 text-indigo-400"></i> Start Cam
+            </button>
+            <button type="button" onclick="startAutoBurstCapture()" id="btn-autocapture-enroll" disabled class="py-2 px-2.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 disabled:opacity-40 text-xs font-bold text-white transition flex items-center justify-center shadow-lg shadow-indigo-600/30">
+              <i class="fa-solid fa-wand-magic-sparkles mr-1.5 text-amber-300"></i> Auto 5-Snap
+            </button>
+            <button type="button" onclick="captureEnrollSample()" id="btn-snap-enroll" disabled class="py-2 px-2.5 rounded-lg bg-slate-700 hover:bg-slate-600 disabled:opacity-40 text-xs font-semibold text-slate-200 transition flex items-center justify-center">
+              <i class="fa-solid fa-camera mr-1.5"></i> Single Snap
+            </button>
+            <label class="cursor-pointer py-2 px-2.5 rounded-lg bg-slate-700 hover:bg-slate-600 text-xs font-semibold text-slate-200 transition flex items-center justify-center">
+              <i class="fa-solid fa-upload mr-1.5 text-emerald-400"></i> Upload
+              <input type="file" accept="image/*" multiple onchange="handlePhotoUpload(this)" class="hidden" />
+            </label>
+          </div>
+
+          <!-- Thumbnails with individual delete button -->
+          <div>
+            <div class="flex items-center justify-between text-[11px] text-slate-400 mb-1">
+              <span>Captured Samples:</span>
+              <button type="button" onclick="clearAllSamples()" class="text-rose-400 hover:text-rose-300 text-[10px]">Clear All</button>
+            </div>
+            <div id="enroll-thumbnails" class="flex items-center space-x-2 overflow-x-auto py-1 min-h-[60px]">
+              <span class="text-xs text-slate-500 italic">No samples captured yet. Click "Auto 5-Snap" or "Upload".</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="pt-2 flex justify-end space-x-2">
+          <button type="button" onclick="closeModal('modal-enroll')" class="px-4 py-2 rounded-xl bg-slate-700 hover:bg-slate-600 text-slate-300 text-sm font-semibold transition">Cancel</button>
+          <button type="submit" id="btn-enroll-submit" class="px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-semibold transition shadow-lg shadow-indigo-600/30">
+            <i class="fa-solid fa-user-check mr-1.5"></i> Complete Registration
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 2. AUTHENTICATION MODAL -->
+  <div id="modal-auth" class="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm hidden items-center justify-center p-4">
+    <div class="bg-slate-800 border border-slate-700 rounded-2xl max-w-md w-full p-6 shadow-2xl">
+      <div class="flex items-center justify-between pb-4 border-b border-slate-700">
+        <h3 class="text-lg font-bold text-white flex items-center">
+          <i class="fa-solid fa-lock text-indigo-400 mr-2"></i> System Sign In
+        </h3>
+        <button onclick="closeModal('modal-auth')" class="text-slate-400 hover:text-white">
+          <i class="fa-solid fa-xmark text-lg"></i>
+        </button>
+      </div>
+
+      <form id="auth-form" onsubmit="handleSignIn(event)" class="space-y-4 pt-4">
+        <div>
+          <label class="block text-xs font-semibold text-slate-400 uppercase mb-1">Username or Email</label>
+          <input type="text" id="auth-identifier" required class="w-full px-3 py-2 bg-slate-900 border border-slate-700 rounded-xl text-sm text-slate-200 focus:border-indigo-500" placeholder="admin or email@domain.com" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-400 uppercase mb-1">Password</label>
+          <input type="password" id="auth-password" required class="w-full px-3 py-2 bg-slate-900 border border-slate-700 rounded-xl text-sm text-slate-200 focus:border-indigo-500" placeholder="••••••••" />
+        </div>
+
+        <div id="auth-error" class="hidden text-xs text-rose-400 bg-rose-500/10 p-2.5 rounded-lg border border-rose-500/20"></div>
+
+        <div class="pt-2 space-y-2">
+          <button type="submit" class="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-semibold text-sm transition shadow-lg shadow-indigo-600/30">
+            Sign In
+          </button>
+          <button type="button" onclick="fillAdminCredentials()" class="w-full py-1.5 rounded-xl bg-slate-700 hover:bg-slate-600 text-slate-300 text-xs font-medium transition">
+            <i class="fa-solid fa-key mr-1 text-amber-400"></i> Fill Demo Admin (admin / admin123)
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 3. MANUAL CHECK-IN OVERRIDE MODAL -->
+  <div id="modal-manual-checkin" class="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm hidden items-center justify-center p-4">
+    <div class="bg-slate-800 border border-slate-700 rounded-2xl max-w-sm w-full p-6 shadow-2xl">
+      <div class="flex items-center justify-between pb-3 border-b border-slate-700">
+        <h3 class="text-sm font-bold text-white">Manual Attendance Override</h3>
+        <button onclick="closeModal('modal-manual-checkin')" class="text-slate-400 hover:text-white">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+      <div class="space-y-4 pt-3">
+        <div>
+          <label class="block text-xs font-semibold text-slate-400 uppercase mb-1">Select Student</label>
+          <select id="manual-student-select" class="w-full px-3 py-2 bg-slate-900 border border-slate-700 rounded-xl text-sm text-slate-200 focus:border-indigo-500"></select>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-400 uppercase mb-1">Subject</label>
+          <select id="manual-subject-select" class="w-full px-3 py-2 bg-slate-900 border border-slate-700 rounded-xl text-sm text-slate-200 focus:border-indigo-500">
+            <option value="General">General</option>
+          </select>
+        </div>
+        <button onclick="submitManualCheckin()" class="w-full py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition">
+          <i class="fa-solid fa-check mr-1"></i> Mark Present Now
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- JAVASCRIPT APP LOGIC -->
+  <script>
+    let currentMode = 'cctv';
+    let laptopStream = null;
+    let laptopInterval = null;
+    let enrollStream = null;
+    let capturedSamples = [];
+    let currentUser = null;
+
+    // --- Active Attendance Recording Session State ---
+    let currentSession = {
+      is_recording: false,
+      subject: 'General',
+      started_at: null
+    };
+    let recordingTimerInterval = null;
+
+    // --- Tab Switching ---
+    function switchTab(tabId) {
+      document.querySelectorAll('.tab-view').forEach(el => el.classList.add('hidden'));
+      const activeView = document.getElementById(`view-${tabId}`);
+      if (activeView) activeView.classList.remove('hidden');
+
+      // Update Desktop Buttons
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        btn.classList.remove('bg-indigo-600', 'text-white', 'shadow');
+        btn.classList.add('text-slate-400');
+      });
+      const activeBtn = document.getElementById(`tab-btn-${tabId}`);
+      if (activeBtn) {
+        activeBtn.classList.add('bg-indigo-600', 'text-white', 'shadow');
+        activeBtn.classList.remove('text-slate-400');
+      }
+
+      // Update Mobile Buttons
+      document.querySelectorAll('.tab-btn-mob').forEach(btn => {
+        if (btn.dataset.target === tabId) {
+          btn.classList.add('text-indigo-400', 'font-bold');
+          btn.classList.remove('text-slate-400');
+        } else {
+          btn.classList.remove('text-indigo-400', 'font-bold');
+          btn.classList.add('text-slate-400');
+        }
+      });
+
+      if (tabId === 'students') loadStudentsTable();
+      if (tabId === 'monthly') loadMonthlySummary();
+      if (tabId === 'settings') loadSettings();
+    }
+
+    // --- Modal Management ---
+    function openModal(id) {
+      const m = document.getElementById(id);
+      if (m) {
+        m.classList.remove('hidden');
+        m.classList.add('flex');
+      }
+    }
+    function closeModal(id) {
+      const m = document.getElementById(id);
+      if (m) {
+        m.classList.add('hidden');
+        m.classList.remove('flex');
+      }
+      if (id === 'modal-enroll') stopEnrollCamera();
+    }
+
+    // --- Session Recording Controller (Start / Stop & Subject) ---
+    async function loadSessionStatus() {
+      try {
+        const res = await fetch('/api/session/status');
+        const data = await res.json();
+        if (data.success && data.session) {
+          updateSessionUI(data.session);
+        }
+      } catch (err) {
+        console.error("Session status error:", err);
+      }
+    }
+
+    function updateSessionUI(session) {
+      currentSession = session;
+      const badge = document.getElementById('session-status-badge');
+      const dot = document.getElementById('session-dot');
+      const text = document.getElementById('session-text');
+      const timerWrap = document.getElementById('session-timer-wrap');
+      const btn = document.getElementById('btn-toggle-recording');
+      const subSelect = document.getElementById('session-subject-select');
+
+      if (session.subject && subSelect) {
+        let exists = Array.from(subSelect.options).some(o => o.value === session.subject);
+        if (!exists && session.subject !== '__NEW__') {
+          const opt = document.createElement('option');
+          opt.value = session.subject;
+          opt.innerText = session.subject;
+          subSelect.insertBefore(opt, subSelect.lastElementChild);
+        }
+        subSelect.value = session.subject;
+      }
+
+      if (session.is_recording) {
+        // Recording is ACTIVE
+        badge.className = "flex items-center px-3.5 py-1.5 rounded-xl text-xs font-bold border transition-all bg-rose-500/10 text-rose-400 border-rose-500/30";
+        dot.className = "w-2.5 h-2.5 rounded-full bg-rose-500 pulse-dot mr-2";
+        text.innerText = `REC ACTIVE | Subj: ${session.subject}`;
+
+        timerWrap.classList.remove('hidden');
+        timerWrap.classList.add('flex');
+
+        btn.className = "px-5 py-2 rounded-xl text-xs font-bold transition flex items-center shadow-lg bg-rose-600 hover:bg-rose-500 text-white shadow-rose-600/30";
+        btn.innerHTML = `<i class="fa-solid fa-stop mr-2"></i> Stop Attendance Recording`;
+
+        startRecordingTimer(session.started_at);
+      } else {
+        // Recording is PAUSED / STANDBY
+        badge.className = "flex items-center px-3.5 py-1.5 rounded-xl text-xs font-bold border transition-all bg-amber-500/10 text-amber-400 border-amber-500/30";
+        dot.className = "w-2.5 h-2.5 rounded-full bg-amber-400 mr-2";
+        text.innerText = `STANDBY (RECORDING PAUSED)`;
+
+        timerWrap.classList.add('hidden');
+        timerWrap.classList.remove('flex');
+
+        btn.className = "px-5 py-2 rounded-xl text-xs font-bold transition flex items-center shadow-lg bg-emerald-600 hover:bg-emerald-500 text-white shadow-emerald-600/25";
+        btn.innerHTML = `<i class="fa-solid fa-play mr-2"></i> Start Attendance Recording`;
+
+        if (recordingTimerInterval) {
+          clearInterval(recordingTimerInterval);
+          recordingTimerInterval = null;
+        }
+      }
+    }
+
+    function startRecordingTimer(startedAtStr) {
+      if (recordingTimerInterval) clearInterval(recordingTimerInterval);
+      const timerEl = document.getElementById('session-timer');
+      const startTime = startedAtStr ? new Date(startedAtStr.replace(' ', 'T')).getTime() : Date.now();
+
+      function tick() {
+        const diffSecs = Math.max(0, Math.floor((Date.now() - startTime) / 1000));
+        const hrs = String(Math.floor(diffSecs / 3600)).padStart(2, '0');
+        const mins = String(Math.floor((diffSecs % 3600) / 60)).padStart(2, '0');
+        const secs = String(diffSecs % 60).padStart(2, '0');
+        timerEl.innerText = `${hrs}:${mins}:${secs}`;
+      }
+      tick();
+      recordingTimerInterval = setInterval(tick, 1000);
+    }
+
+    async function toggleAttendanceRecording(forceAction = null) {
+      const subSelect = document.getElementById('session-subject-select');
+      const subject = subSelect ? subSelect.value : currentSession.subject;
+
+      try {
+        const payload = { subject: subject };
+        if (forceAction) {
+          payload.action = forceAction;
+        } else {
+          payload.action = currentSession.is_recording ? "stop" : "start";
+        }
+
+        const res = await fetch('/api/session/toggle', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        const data = await res.json();
+        if (data.success && data.session) {
+          updateSessionUI(data.session);
+          updateRecentAttendance();
+        }
+      } catch (err) {
+        alert("Session control error: " + err.message);
+      }
+    }
+
+    async function handleSubjectChange() {
+      const select = document.getElementById('session-subject-select');
+      if (select.value === '__NEW__') {
+        const newSub = prompt("Enter new subject name (e.g. Algorithms & Complexity):");
+        if (newSub && newSub.trim()) {
+          const cleanName = newSub.trim();
+          const opt = document.createElement('option');
+          opt.value = cleanName;
+          opt.innerText = cleanName;
+          select.insertBefore(opt, select.lastElementChild);
+          select.value = cleanName;
+
+          await toggleAttendanceRecording(currentSession.is_recording ? "start" : "stop");
+          loadSubjects();
+        } else {
+          select.value = currentSession.subject || 'General';
+        }
+      } else {
+        await toggleAttendanceRecording(currentSession.is_recording ? "start" : "stop");
+      }
+    }
+
+    async function loadSubjects() {
+      try {
+        const res = await fetch('/api/subjects');
+        const data = await res.json();
+        if (data.success && data.subjects) {
+          const subjects = data.subjects;
+
+          // Populate Session Subject Select
+          const sessSelect = document.getElementById('session-subject-select');
+          if (sessSelect) {
+            const currentVal = sessSelect.value;
+            sessSelect.innerHTML = subjects.map(s => `<option value="${s}">${s}</option>`).join('') +
+              `<option value="__NEW__">+ Add Custom Subject...</option>`;
+            if (subjects.includes(currentVal)) {
+              sessSelect.value = currentVal;
+            } else if (currentSession.subject && subjects.includes(currentSession.subject)) {
+              sessSelect.value = currentSession.subject;
+            }
+          }
+
+          // Populate Ticker Subject Filter
+          const tickerSub = document.getElementById('ticker-subject-filter');
+          if (tickerSub) {
+            const currentTVal = tickerSub.value;
+            tickerSub.innerHTML = `<option value="All">All Subjects</option>` +
+              subjects.map(s => `<option value="${s}">${s}</option>`).join('');
+            if (subjects.includes(currentTVal)) tickerSub.value = currentTVal;
+          }
+
+          // Populate Monthly Subject Picker
+          const monthlySub = document.getElementById('monthly-subject-picker');
+          if (monthlySub) {
+            const currentMVal = monthlySub.value;
+            monthlySub.innerHTML = `<option value="All">All Subjects</option>` +
+              subjects.map(s => `<option value="${s}">${s}</option>`).join('');
+            if (subjects.includes(currentMVal)) monthlySub.value = currentMVal;
+          }
+
+          // Populate Manual Subject Select
+          const manualSub = document.getElementById('manual-subject-select');
+          if (manualSub) {
+            manualSub.innerHTML = subjects.map(s => `<option value="${s}">${s}</option>`).join('');
+            if (currentSession.subject && subjects.includes(currentSession.subject)) {
+              manualSub.value = currentSession.subject;
+            }
+          }
+        }
+      } catch (err) {
+        console.error("Load subjects error:", err);
+      }
+    }
+
+    // --- Camera Mode Switching (CCTV vs Laptop) ---
+    async function setCameraMode(mode) {
+      currentMode = mode;
+      const cctvImg = document.getElementById('cctv-stream-img');
+      const laptopContainer = document.getElementById('laptop-webcam-container');
+      const btnCctv = document.getElementById('btn-mode-cctv');
+      const btnLaptop = document.getElementById('btn-mode-laptop');
+      const streamLabel = document.getElementById('current-stream-label');
+
+      if (mode === 'cctv') {
+        stopLaptopWebcam();
+        laptopContainer.classList.add('hidden');
+        cctvImg.classList.remove('hidden');
+        cctvImg.src = "/video_feed?" + Date.now();
+
+        btnCctv.className = "px-3 py-1 rounded-lg text-xs font-medium bg-indigo-600 text-white transition";
+        btnLaptop.className = "px-3 py-1 rounded-lg text-xs font-medium bg-slate-700 hover:bg-slate-600 text-slate-300 transition";
+        streamLabel.innerText = "Primary CCTV Stream (RTSP/USB)";
+      } else {
+        cctvImg.classList.add('hidden');
+        laptopContainer.classList.remove('hidden');
+
+        btnLaptop.className = "px-3 py-1 rounded-lg text-xs font-medium bg-indigo-600 text-white transition";
+        btnCctv.className = "px-3 py-1 rounded-lg text-xs font-medium bg-slate-700 hover:bg-slate-600 text-slate-300 transition";
+        streamLabel.innerText = "Laptop Browser Webcam (AI In-Browser Stream)";
+
+        await startLaptopWebcam();
+      }
+    }
+
+    function refreshStream() {
+      const img = document.getElementById('cctv-stream-img');
+      img.src = "/video_feed?" + Date.now();
+    }
+
+    function handleStreamError(img) {
+      console.warn("CCTV feed error; retrying in 2 seconds...");
+      setTimeout(() => { img.src = "/video_feed?" + Date.now(); }, 2000);
+    }
+
+    // --- Laptop Client Webcam Streamer ---
+    async function startLaptopWebcam() {
+      const video = document.getElementById('laptop-video');
+      const annotatedImg = document.getElementById('laptop-annotated-img');
+      try {
+        laptopStream = await navigator.mediaDevices.getUserMedia({
+          video: { width: { ideal: 640 }, height: { ideal: 480 }, facingMode: "user" }
+        });
+        video.srcObject = laptopStream;
+
+        const canvas = document.createElement('canvas');
+        canvas.width = 640;
+        canvas.height = 480;
+        const ctx = canvas.getContext('2d');
+
+        laptopInterval = setInterval(async () => {
+          if (!video.videoWidth) return;
+          ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+          const dataUrl = canvas.toDataURL('image/jpeg', 0.7);
+
+          try {
+            const res = await fetch('/api/recognize_frame', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                image: dataUrl,
+                camera_name: 'Laptop Webcam',
+                is_recording: currentSession.is_recording,
+                subject: currentSession.subject
+              })
+            });
+            const data = await res.json();
+            if (data.annotated_image) {
+              annotatedImg.src = data.annotated_image;
+            }
+          } catch (err) {
+            console.error("Frame recognition error:", err);
+          }
+        }, 120); // ~8 FPS recognition throttle
+      } catch (err) {
+        alert("Could not access laptop webcam: " + err.message);
+        setCameraMode('cctv');
+      }
+    }
+
+    function stopLaptopWebcam() {
+      if (laptopInterval) clearInterval(laptopInterval);
+      if (laptopStream) {
+        laptopStream.getTracks().forEach(t => t.stop());
+        laptopStream = null;
+      }
+    }
+
+    // --- Dashboard Stats & Attendance Ticker (Date-Wise & Subject-Wise) ---
+    async function updateDashboardStats() {
+      try {
+        const res = await fetch('/api/dashboard/stats');
+        const data = await res.json();
+        if (data.success) {
+          const s = data.stats;
+          document.getElementById('stat-total-students').innerText = s.total_students;
+          document.getElementById('stat-present-today').innerText = s.present_today;
+          document.getElementById('stat-attendance-rate').innerText = s.attendance_rate + '%';
+        }
+      } catch (err) {
+        console.error("Stats update failed:", err);
+      }
+    }
+
+    async function updateRecentAttendance() {
+      const subjectFilter = document.getElementById('ticker-subject-filter')?.value || 'All';
+      const dateFilter = document.getElementById('ticker-date-filter')?.value || '';
+
+      try {
+        let url = '/api/attendance/recent';
+        if (dateFilter || (subjectFilter && subjectFilter !== 'All')) {
+          const params = new URLSearchParams();
+          if (dateFilter) params.append('date', dateFilter);
+          if (subjectFilter && subjectFilter !== 'All') params.append('subject', subjectFilter);
+          url = `/api/attendance/logs?${params.toString()}`;
+        }
+
+        const res = await fetch(url);
+        const data = await res.json();
+        if (data.success && data.logs) {
+          const container = document.getElementById('attendance-ticker-list');
+          document.getElementById('ticker-count').innerText = `${data.logs.length} logged`;
+
+          if (data.logs.length === 0) {
+            container.innerHTML = `
+              <div class="text-center py-10 text-slate-500 text-xs">
+                <i class="fa-solid fa-face-smile text-2xl mb-2 block"></i>
+                No attendance events match current filter.
+              </div>`;
+            return;
+          }
+
+          container.innerHTML = data.logs.map(log => `
+            <div class="p-2.5 bg-slate-900/70 border border-slate-700/80 rounded-xl flex items-center justify-between hover:border-slate-600 transition">
+              <div class="flex items-center space-x-3">
+                <div class="w-8 h-8 rounded-lg bg-emerald-500/20 text-emerald-400 flex items-center justify-center font-bold text-xs">
+                  <i class="fa-solid fa-check"></i>
+                </div>
+                <div>
+                  <h4 class="font-bold text-xs text-white">${log.student_name}</h4>
+                  <p class="text-[10px] text-slate-400 font-mono">${log.student_id} • ${log.department || 'Student'}</p>
+                  <span class="inline-block mt-0.5 px-1.5 py-0.5 rounded text-[9px] font-semibold bg-indigo-500/20 text-indigo-300 border border-indigo-500/30 font-mono">
+                    ${log.subject || 'General'}
+                  </span>
+                </div>
+              </div>
+              <div class="text-right">
+                <span class="text-[11px] font-mono text-emerald-400 font-bold">${log.time}</span>
+                <span class="block text-[9px] text-slate-500 font-mono">${log.date}</span>
+              </div>
+            </div>
+          `).join('');
+        }
+      } catch (err) {
+        console.error("Ticker update failed:", err);
+      }
+    }
+
+    // --- Students Directory ---
+    async function loadStudentsTable() {
+      const search = document.getElementById('student-search-input').value;
+      const dept = document.getElementById('student-dept-filter').value;
+      const tbody = document.getElementById('students-table-body');
+
+      try {
+        const params = new URLSearchParams();
+        if (search) params.append('search', search);
+        if (dept && dept !== 'All') params.append('department', dept);
+
+        const res = await fetch(`/api/students?${params.toString()}`);
+        const data = await res.json();
+
+        if (data.success && data.students) {
+          if (data.students.length === 0) {
+            tbody.innerHTML = `<tr><td colspan="7" class="py-8 text-center text-slate-500">No students enrolled yet. Click "Enroll New Student" above.</td></tr>`;
+            return;
+          }
+
+          tbody.innerHTML = data.students.map(s => `
+            <tr class="hover:bg-slate-700/30 transition">
+              <td class="py-3 px-4 font-mono font-bold text-indigo-400">${s.student_id}</td>
+              <td class="py-3 px-4 font-semibold text-white">${s.name}</td>
+              <td class="py-3 px-4">${s.department}</td>
+              <td class="py-3 px-4">${s.year} (${s.division})</td>
+              <td class="py-3 px-4 text-xs text-slate-400">${s.created_at ? s.created_at.split(' ')[0] : 'N/A'}</td>
+              <td class="py-3 px-4 text-center">
+                <span class="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-semibold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+                  <i class="fa-solid fa-check-circle mr-1"></i> ArcFace Enrolled
+                </span>
+              </td>
+              <td class="py-3 px-4 text-right">
+                <button onclick="deleteStudentRecord('${s.student_id}')" class="text-slate-400 hover:text-rose-400 transition" title="Delete Student">
+                  <i class="fa-solid fa-trash-can"></i>
+                </button>
+              </td>
+            </tr>
+          `).join('');
+        }
+      } catch (err) {
+        console.error("Load students error:", err);
+      }
+    }
+
+    async function deleteStudentRecord(studentId) {
+      if (!confirm(`Are you sure you want to remove student '${studentId}'?`)) return;
+      try {
+        const res = await fetch(`/api/students/${studentId}`, { method: 'DELETE' });
+        const data = await res.json();
+        if (data.success) {
+          loadStudentsTable();
+          updateDashboardStats();
+        }
+      } catch (err) {
+        alert("Error deleting student: " + err.message);
+      }
+    }
+
+    // --- High-Speed & Guided Student Enrollment ---
+    function openEnrollStudentModal() {
+      capturedSamples = [];
+      renderThumbnails();
+      document.getElementById('enroll-sample-count').innerText = '0 / 5 samples captured';
+      document.getElementById('enroll-progress-bar').style.width = '0%';
+      openModal('modal-enroll');
+    }
+
+    async function startEnrollCamera() {
+      const video = document.getElementById('enroll-webcam');
+      const placeholder = document.getElementById('enroll-webcam-placeholder');
+      const guideOverlay = document.getElementById('enroll-guide-overlay');
+      const btnSnap = document.getElementById('btn-snap-enroll');
+      const btnAuto = document.getElementById('btn-autocapture-enroll');
+
+      try {
+        enrollStream = await navigator.mediaDevices.getUserMedia({
+          video: { width: 640, height: 480, facingMode: "user" }
+        });
+        video.srcObject = enrollStream;
+        video.classList.remove('hidden');
+        placeholder.classList.add('hidden');
+        if (guideOverlay) guideOverlay.classList.remove('hidden');
+        btnSnap.disabled = false;
+        if (btnAuto) btnAuto.disabled = false;
+      } catch (err) {
+        alert("Webcam error: " + err.message);
+      }
+    }
+
+    function stopEnrollCamera() {
+      if (enrollStream) {
+        enrollStream.getTracks().forEach(t => t.stop());
+        enrollStream = null;
+      }
+      const video = document.getElementById('enroll-webcam');
+      const placeholder = document.getElementById('enroll-webcam-placeholder');
+      const guideOverlay = document.getElementById('enroll-guide-overlay');
+      const countdown = document.getElementById('enroll-countdown-overlay');
+      if (video) video.classList.add('hidden');
+      if (placeholder) placeholder.classList.remove('hidden');
+      if (guideOverlay) guideOverlay.classList.add('hidden');
+      if (countdown) countdown.classList.add('hidden');
+      const btnSnap = document.getElementById('btn-snap-enroll');
+      const btnAuto = document.getElementById('btn-autocapture-enroll');
+      if (btnSnap) btnSnap.disabled = true;
+      if (btnAuto) btnAuto.disabled = true;
+    }
+
+    function triggerFlash() {
+      const flash = document.getElementById('enroll-flash');
+      if (flash) {
+        flash.classList.remove('hidden');
+        setTimeout(() => flash.classList.add('hidden'), 100);
+      }
+    }
+
+    function takeSnapshotDataUrl() {
+      const video = document.getElementById('enroll-webcam');
+      if (!video || !video.videoWidth) return null;
+
+      const canvas = document.createElement('canvas');
+      canvas.width = video.videoWidth;
+      canvas.height = video.videoHeight;
+      const ctx = canvas.getContext('2d');
+      ctx.drawImage(video, 0, 0);
+      return canvas.toDataURL('image/jpeg', 0.85);
+    }
+
+    function captureEnrollSample() {
+      const dataUrl = takeSnapshotDataUrl();
+      if (!dataUrl) return;
+
+      triggerFlash();
+      capturedSamples.push(dataUrl);
+      renderThumbnails();
+    }
+
+    async function startAutoBurstCapture() {
+      const video = document.getElementById('enroll-webcam');
+      if (!video || !video.videoWidth) {
+        alert("Please start the camera first.");
+        return;
+      }
+
+      const overlay = document.getElementById('enroll-countdown-overlay');
+      const numEl = document.getElementById('enroll-countdown-number');
+      const textEl = document.getElementById('enroll-countdown-text');
+      const btnAuto = document.getElementById('btn-autocapture-enroll');
+      const btnSnap = document.getElementById('btn-snap-enroll');
+
+      btnAuto.disabled = true;
+      btnSnap.disabled = true;
+      overlay.classList.remove('hidden');
+
+      // 3-2-1 Countdown
+      for (let count = 3; count >= 1; count--) {
+        numEl.innerText = count;
+        textEl.innerText = count === 3 ? "Hold still & align face inside oval..." : (count === 2 ? "Ready..." : "Starting burst capture!");
+        await new Promise(r => setTimeout(r, 800));
+      }
+
+      numEl.innerText = "📸";
+      textEl.innerText = "Capturing 5 face angles...";
+      await new Promise(r => setTimeout(r, 400));
+      overlay.classList.add('hidden');
+
+      // Auto capture 5 samples spaced by 650ms
+      for (let i = 1; i <= 5; i++) {
+        const sample = takeSnapshotDataUrl();
+        if (sample) {
+          triggerFlash();
+          capturedSamples.push(sample);
+          renderThumbnails();
+        }
+        await new Promise(r => setTimeout(r, 650));
+      }
+
+      btnAuto.disabled = false;
+      btnSnap.disabled = false;
+    }
+
+    function removeSample(index) {
+      capturedSamples.splice(index, 1);
+      renderThumbnails();
+    }
+
+    function clearAllSamples() {
+      capturedSamples = [];
+      renderThumbnails();
+    }
+
+    function renderThumbnails() {
+      const container = document.getElementById('enroll-thumbnails');
+      const countEl = document.getElementById('enroll-sample-count');
+      const progressEl = document.getElementById('enroll-progress-bar');
+      const total = capturedSamples.length;
+
+      countEl.innerText = `${total} / 5 samples captured`;
+      const pct = Math.min(100, Math.round((total / 5) * 100));
+      progressEl.style.width = `${pct}%`;
+
+      if (total >= 5) {
+        progressEl.className = "bg-emerald-500 h-1.5 rounded-full transition-all duration-300";
+      } else {
+        progressEl.className = "bg-indigo-500 h-1.5 rounded-full transition-all duration-300";
+      }
+
+      if (total === 0) {
+        container.innerHTML = `<span class="text-xs text-slate-500 italic">No samples captured yet. Click "Auto 5-Snap" or "Upload".</span>`;
+        return;
+      }
+
+      container.innerHTML = capturedSamples.map((src, idx) => `
+        <div class="relative group w-12 h-12 flex-shrink-0">
+          <img src="${src}" class="w-12 h-12 object-cover rounded-lg border border-indigo-500 shadow" alt="Face Sample ${idx + 1}" />
+          <button type="button" onclick="removeSample(${idx})" class="absolute -top-1 -right-1 w-4 h-4 bg-rose-600 hover:bg-rose-500 text-white rounded-full flex items-center justify-center text-[10px] shadow" title="Remove sample">
+            &times;
+          </button>
+        </div>
+      `).join('');
+    }
+
+    function handlePhotoUpload(input) {
+      if (!input.files || input.files.length === 0) return;
+      Array.from(input.files).forEach(file => {
+        const reader = new FileReader();
+        reader.onload = e => {
+          capturedSamples.push(e.target.result);
+          renderThumbnails();
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+
+    async function submitStudentEnrollment(e) {
+      e.preventDefault();
+      const submitBtn = document.getElementById('btn-enroll-submit');
+
+      if (capturedSamples.length === 0) {
+        alert("Please capture or upload at least 1 face image (5 recommended for optimal accuracy).");
+        return;
+      }
+
+      submitBtn.disabled = true;
+      submitBtn.innerHTML = `<i class="fa-solid fa-spinner fa-spin mr-2"></i> Registering &amp; Training Model...`;
+
+      const payload = {
+        student_id: document.getElementById('enroll-id').value.trim(),
+        name: document.getElementById('enroll-name').value.trim(),
+        department: document.getElementById('enroll-dept').value,
+        year: document.getElementById('enroll-year').value,
+        division: document.getElementById('enroll-div').value,
+        photos: capturedSamples
+      };
+
+      try {
+        const res = await fetch('/api/students', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        const data = await res.json();
+        if (data.success) {
+          alert(`Success! Student '${payload.name}' enrolled with ${data.enrolled_samples} face biometric samples.\nModel is updated and active!`);
+          closeModal('modal-enroll');
+          document.getElementById('enroll-form').reset();
+          capturedSamples = [];
+          renderThumbnails();
+          loadStudentsTable();
+          updateDashboardStats();
+        } else {
+          alert("Registration Error: " + data.error);
+        }
+      } catch (err) {
+        alert("Network Error: " + err.message);
+      } finally {
+        submitBtn.disabled = false;
+        submitBtn.innerHTML = `<i class="fa-solid fa-user-check mr-1.5"></i> Complete Registration`;
+      }
+    }
+
+    // --- Monthly Attendance Sheet & Excel Export ---
+    async function loadMonthlySummary() {
+      const picker = document.getElementById('monthly-picker');
+      if (!picker.value) {
+        const now = new Date();
+        picker.value = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+      }
+      const monthYear = picker.value;
+      const subject = document.getElementById('monthly-subject-picker')?.value || 'All';
+      const tbody = document.getElementById('monthly-table-body');
+
+      try {
+        const params = new URLSearchParams({ month_year: monthYear });
+        if (subject && subject !== 'All') params.append('subject', subject);
+
+        const res = await fetch(`/api/attendance/monthly_summary?${params.toString()}`);
+        const data = await res.json();
+
+        if (data.success && data.summary) {
+          const s = data.summary;
+          document.getElementById('month-stat-days').innerText = s.working_days;
+
+          let goodCount = 0, warnCount = 0, defCount = 0;
+
+          if (s.students.length === 0) {
+            tbody.innerHTML = `<tr><td colspan="9" class="py-8 text-center text-slate-500">No attendance recorded in ${monthYear} (${subject}) yet.</td></tr>`;
+          } else {
+            tbody.innerHTML = s.students.map(item => {
+              let badge = `<span class="px-2 py-0.5 rounded text-xs font-bold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">Good</span>`;
+              if (item.status === 'Warning') {
+                warnCount++;
+                badge = `<span class="px-2 py-0.5 rounded text-xs font-bold bg-amber-500/10 text-amber-400 border border-amber-500/20">Warning</span>`;
+              } else if (item.status === 'Defaulter') {
+                defCount++;
+                badge = `<span class="px-2 py-0.5 rounded text-xs font-bold bg-rose-500/10 text-rose-400 border border-rose-500/20">Defaulter</span>`;
+              } else {
+                goodCount++;
+              }
+
+              return `
+                <tr class="hover:bg-slate-700/30 transition">
+                  <td class="py-3 px-4 font-mono font-bold text-indigo-400">${item.student_id}</td>
+                  <td class="py-3 px-4 font-semibold text-white">${item.name}</td>
+                  <td class="py-3 px-4">${item.department}</td>
+                  <td class="py-3 px-4 text-center font-mono text-xs text-indigo-300 font-semibold">${item.subject || subject}</td>
+                  <td class="py-3 px-4 text-center font-mono">${item.total_days}</td>
+                  <td class="py-3 px-4 text-center font-mono font-bold text-emerald-400">${item.present_days}</td>
+                  <td class="py-3 px-4 text-center font-mono text-slate-400">${item.absent_days}</td>
+                  <td class="py-3 px-4 text-right font-mono font-bold text-sm ${item.attendance_percentage >= 75 ? 'text-emerald-400' : (item.attendance_percentage >= 60 ? 'text-amber-400' : 'text-rose-400')}">
+                    ${item.attendance_percentage}%
+                  </td>
+                  <td class="py-3 px-4 text-center">${badge}</td>
+                </tr>
+              `;
+            }).join('');
+          }
+
+          document.getElementById('month-stat-good').innerText = goodCount;
+          document.getElementById('month-stat-warning').innerText = warnCount;
+          document.getElementById('month-stat-defaulter').innerText = defCount;
+        }
+
+        loadMonthlyArchives();
+      } catch (err) {
+        console.error("Monthly summary error:", err);
+      }
+    }
+
+    function downloadExcelReport() {
+      const picker = document.getElementById('monthly-picker');
+      const monthYear = picker.value || '';
+      const subject = document.getElementById('monthly-subject-picker')?.value || 'All';
+      const params = new URLSearchParams({ month_year: monthYear });
+      if (subject && subject !== 'All') params.append('subject', subject);
+      window.location.href = `/api/attendance/export_excel?${params.toString()}`;
+    }
+
+    async function confirmFlushData() {
+      const confirmed = confirm(
+        "⚠️ WARNING: 1-MONTH ATTENDANCE FLUSHER\n\n" +
+        "This action will:\n" +
+        "1. Calculate attendance percentage sheets for all enrolled students.\n" +
+        "2. Archive the permanent monthly reports in the database.\n" +
+        "3. Generate and save a permanent Excel (.xlsx) spreadsheet.\n" +
+        "4. Safely flush/purge detailed raw logs older than 30 days.\n\n" +
+        "Do you want to proceed with the flush?"
+      );
+      if (!confirmed) return;
+
+      try {
+        const res = await fetch('/api/attendance/flush_month', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ retention_days: 30 })
+        });
+        const data = await res.json();
+        if (data.success) {
+          alert(`Flush Completed Successfully!\n\nDeleted raw records: ${data.deleted_records}\nArchived student summaries: ${data.archived_records}\nCutoff Date: ${data.cutoff_date}`);
+          loadMonthlySummary();
+          updateDashboardStats();
+        } else {
+          alert("Flush error: " + JSON.stringify(data));
+        }
+      } catch (err) {
+        alert("Flush failed: " + err.message);
+      }
+    }
+
+    async function loadMonthlyArchives() {
+      try {
+        const res = await fetch('/api/attendance/archives');
+        const data = await res.json();
+        const container = document.getElementById('archives-container');
+
+        if (data.success && data.archives && data.archives.length > 0) {
+          // Group by month_year
+          const grouped = {};
+          data.archives.forEach(r => {
+            if (!grouped[r.month_year]) grouped[r.month_year] = [];
+            grouped[r.month_year].push(r);
+          });
+
+          container.innerHTML = Object.keys(grouped).map(mYear => `
+            <div class="bg-slate-900/60 p-3 rounded-xl border border-slate-700/80 flex items-center justify-between">
+              <div>
+                <span class="font-bold text-sm text-indigo-400 font-mono">${mYear} Archive</span>
+                <span class="text-xs text-slate-400 ml-2">(${grouped[mYear].length} students recorded)</span>
+              </div>
+              <a href="/api/attendance/export_excel?month_year=${mYear}" class="text-xs font-semibold text-emerald-400 hover:text-emerald-300">
+                <i class="fa-solid fa-download mr-1"></i> Download .xlsx
+              </a>
+            </div>
+          `).join('');
+        }
+      } catch (err) {
+        console.error("Archives error:", err);
+      }
+    }
+
+    // --- Settings Tab ---
+    async function loadSettings() {
+      try {
+        const res = await fetch('/api/settings');
+        const data = await res.json();
+        document.getElementById('setting-camera-url').value = data.camera_url || '0';
+        document.getElementById('setting-camera-name').value = data.camera_name || 'Primary CCTV';
+        document.getElementById('setting-cooldown').value = data.cooldown_seconds || '60';
+        document.getElementById('setting-retention').value = data.flush_retention_days || '30';
+      } catch (err) {
+        console.error("Settings load error:", err);
+      }
+    }
+
+    async function saveSettings(e) {
+      e.preventDefault();
+      const payload = {
+        camera_url: document.getElementById('setting-camera-url').value.trim(),
+        camera_name: document.getElementById('setting-camera-name').value.trim(),
+        cooldown_seconds: parseInt(document.getElementById('setting-cooldown').value),
+        flush_retention_days: parseInt(document.getElementById('setting-retention').value)
+      };
+
+      try {
+        const res = await fetch('/api/settings', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        const data = await res.json();
+        if (data.success) {
+          alert("Settings updated successfully!");
+          refreshStream();
+        }
+      } catch (err) {
+        alert("Failed to save settings: " + err.message);
+      }
+    }
+
+    // --- Authentication ---
+    function openAuthModal() {
+      openModal('modal-auth');
+    }
+
+    function fillAdminCredentials() {
+      document.getElementById('auth-identifier').value = 'admin';
+      document.getElementById('auth-password').value = 'admin123';
+    }
+
+    async function handleSignIn(e) {
+      e.preventDefault();
+      const errBox = document.getElementById('auth-error');
+      errBox.classList.add('hidden');
+
+      const identifier = document.getElementById('auth-identifier').value.trim();
+      const password = document.getElementById('auth-password').value;
+
+      try {
+        const res = await fetch('/api/auth/signin', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ identifier, password })
+        });
+        const data = await res.json();
+        if (data.success) {
+          currentUser = data.user;
+          updateAuthUI();
+          closeModal('modal-auth');
+        } else {
+          errBox.innerText = data.error || "Authentication failed";
+          errBox.classList.remove('hidden');
+        }
+      } catch (err) {
+        errBox.innerText = "Network error: " + err.message;
+        errBox.classList.remove('hidden');
+      }
+    }
+
+    async function checkCurrentUser() {
+      try {
+        const res = await fetch('/api/auth/me');
+        const data = await res.json();
+        if (data.authenticated) {
+          currentUser = data.user;
+        } else {
+          currentUser = null;
+        }
+        updateAuthUI();
+      } catch (err) {
+        currentUser = null;
+        updateAuthUI();
+      }
+    }
+
+    function updateAuthUI() {
+      const loggedInDiv = document.getElementById('auth-logged-in');
+      const loggedOutDiv = document.getElementById('auth-logged-out');
+      if (currentUser) {
+        loggedInDiv.classList.remove('hidden');
+        loggedInDiv.classList.add('flex');
+        loggedOutDiv.classList.add('hidden');
+        document.getElementById('nav-user-name').innerText = currentUser.full_name || currentUser.username;
+        document.getElementById('nav-user-role').innerText = currentUser.role.toUpperCase();
+      } else {
+        loggedInDiv.classList.add('hidden');
+        loggedInDiv.classList.remove('flex');
+        loggedOutDiv.classList.remove('hidden');
+      }
+    }
+
+    async function handleLogout() {
+      await fetch('/api/auth/logout', { method: 'POST' });
+      currentUser = null;
+      updateAuthUI();
+    }
+
+    // --- Manual Attendance Override ---
+    async function openManualCheckinModal() {
+      try {
+        const res = await fetch('/api/students');
+        const data = await res.json();
+        const select = document.getElementById('manual-student-select');
+        if (data.success && data.students && data.students.length > 0) {
+          select.innerHTML = data.students.map(s => `<option value="${s.student_id}">${s.name} (${s.student_id}) - ${s.department}</option>`).join('');
+
+          const manualSub = document.getElementById('manual-subject-select');
+          if (manualSub && currentSession.subject) {
+            manualSub.value = currentSession.subject;
+          }
+          openModal('modal-manual-checkin');
+        } else {
+          alert("No registered students found. Please enroll students first.");
+        }
+      } catch (err) {
+        alert("Error: " + err.message);
+      }
+    }
+
+    async function submitManualCheckin() {
+      const studentId = document.getElementById('manual-student-select').value;
+      const subject = document.getElementById('manual-subject-select')?.value || currentSession.subject || 'General';
+      if (!studentId) return;
+
+      try {
+        const res = await fetch('/api/attendance/mark_manual', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ student_id: studentId, subject: subject })
+        });
+        const data = await res.json();
+        if (data.success) {
+          closeModal('modal-manual-checkin');
+          updateRecentAttendance();
+          updateDashboardStats();
+        } else {
+          alert("Error: " + data.error);
+        }
+      } catch (err) {
+        alert("Error: " + err.message);
+      }
+    }
+
+    // --- Periodic Pollers & Init ---
+    window.addEventListener('DOMContentLoaded', () => {
+      checkCurrentUser();
+      loadSubjects();
+      loadSessionStatus();
+      updateDashboardStats();
+      updateRecentAttendance();
+
+      // Poll stats every 10s, ticker every 3s, session status every 5s
+      setInterval(updateDashboardStats, 10000);
+      setInterval(updateRecentAttendance, 3000);
+      setInterval(loadSessionStatus, 5000);
+    });
+  </script>
+</body>
+</html>

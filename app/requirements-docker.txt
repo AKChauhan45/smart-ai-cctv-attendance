@@ -1,0 +1,12 @@
+# Headless OpenCV for Linux Docker container (no X11 / GUI required)
+opencv-python-headless>=4.8.0,<4.11.0
+
+# Web server for streaming MJPEG video feed
+Flask>=2.0.0
+
+# DeepFace & Deep Learning dependencies
+deepface>=0.0.90
+tf-keras>=2.15.0
+onnxruntime>=1.15.0
+numpy>=1.24.0,<2.0.0
+pandas>=1.5.0
