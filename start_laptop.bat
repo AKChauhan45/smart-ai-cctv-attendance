@@ -1,62 +1,83 @@
+
 @echo off
 title Smart AI CCTV Attendance System - Laptop Launcher
 color 0A
 
+:: Always use the folder where this BAT file is located
+cd /d "%~dp0"
+
 echo =====================================================================
-echo           SMART AI CCTV ATTENDANCE MANAGEMENT SYSTEM
+echo          SMART AI CCTV ATTENDANCE MANAGEMENT SYSTEM
 echo =====================================================================
 echo.
-echo [*] Checking Python runtime on your laptop...
+
+echo [*] Checking Python runtime...
 
 set "PYTHON_EXE="
 
-:: 1. Check local virtual environment in Attendance project
-if exist "..\Attendance-Management-system-using-face-recognition-master\Attendance-Management-system-using-face-recognition-master\.venv\Scripts\python.exe" (
-    set "PYTHON_EXE=..\Attendance-Management-system-using-face-recognition-master\Attendance-Management-system-using-face-recognition-master\.venv\Scripts\python.exe"
-    goto :FOUND_PYTHON
+:: 1. Check existing Attendance project virtual environment
+if exist "%~dp0..\Attendance-Management-system-using-face-recognition-master\Attendance-Management-system-using-face-recognition-master\.venv\Scripts\python.exe" (
+    set "PYTHON_EXE=%~dp0..\Attendance-Management-system-using-face-recognition-master\Attendance-Management-system-using-face-recognition-master\.venv\Scripts\python.exe"
+    goto FOUND_PYTHON
 )
 
-:: 2. Check py launcher for Python 3.11
+:: 2. Check Python 3.11 launcher
 py -3.11 --version >nul 2>&1
 if %ERRORLEVEL% EQU 0 (
     set "PYTHON_EXE=py -3.11"
-    goto :FOUND_PYTHON
+    goto FOUND_PYTHON
 )
 
-:: 3. Check system default python
+:: 3. Check default system Python
 python --version >nul 2>&1
 if %ERRORLEVEL% EQU 0 (
     set "PYTHON_EXE=python"
-    goto :FOUND_PYTHON
+    goto FOUND_PYTHON
 )
 
-echo [!] ERROR: Python 3 was not detected in your PATH or virtual environment.
-echo     Please install Python 3.11 or run inside Docker.
+echo [ERROR] Python 3 was not detected.
+echo Please install Python 3.11.
 pause
 exit /b 1
 
 :FOUND_PYTHON
-echo [*] Using Python interpreter: %PYTHON_EXE%
 
-:: Ensure dependencies are present
-echo [*] Verifying libraries (Flask, OpenCV, OpenPyXL, Pandas)...
-%PYTHON_EXE% -m pip install flask werkzeug openpyxl pandas >nul 2>&1
-
-echo.
-echo =====================================================================
-echo  [+] STARTING SMART ATTENDANCE SERVER ON PORT 5000
-echo  [+] Access URL: http://localhost:5000
-echo  [+] Default Admin Credentials:
-echo      - Username: admin
-echo      - Password: admin123
-echo =====================================================================
+echo [*] Python interpreter:
+echo %PYTHON_EXE%
 echo.
 
-:: Automatically open browser after 2 seconds
-start "" cmd /c "timeout /t 2 /nobreak >nul && start http://localhost:5000"
-
-:: Start the server from app directory
+:: Move to application directory
 cd /d "%~dp0app"
+
+if not exist "server.py" (
+    echo [ERROR] app\server.py not found!
+    pause
+    exit /b 1
+)
+
+echo [*] Checking required Python libraries...
+
+%PYTHON_EXE% -m pip install flask werkzeug openpyxl pandas
+
+if errorlevel 1 (
+    echo [ERROR] Dependency installation failed.
+    pause
+    exit /b 1
+)
+
+echo.
+echo =====================================================================
+echo  [SUCCESS] STARTING SMART ATTENDANCE SERVER
+echo  [URL] http://localhost:5000
+echo =====================================================================
+echo.
+
+:: Open browser after 2 seconds
+start "" cmd /c "timeout /t 2 /nobreak >nul & start http://localhost:5000"
+
+:: Start Flask server
 %PYTHON_EXE% server.py
 
+echo.
+echo [SERVER STOPPED OR ERROR OCCURRED]
 pause

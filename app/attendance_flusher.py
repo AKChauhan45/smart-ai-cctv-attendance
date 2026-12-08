@@ -277,21 +277,44 @@ def flush_old_attendance_records(retention_days=30):
 
         for s in summary["students"]:
             cursor.execute("""
-                INSERT INTO monthly_reports
-                (student_id, student_name, subject, department, month_year, total_days, present_days, absent_days, attendance_percentage, status_label)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-            """, (
-                s["student_id"],
-                s["name"],
-                s.get("subject", "General"),
-                s["department"],
-                s["month_year"],
-                s["total_days"],
-                s["present_days"],
-                s["absent_days"],
-                s["attendance_percentage"],
-                s["status"]
-            ))
+                SELECT id FROM monthly_reports
+                WHERE student_id = ? AND month_year = ? AND subject = ?
+            """, (s["student_id"], s["month_year"], s.get("subject", "General")))
+            existing_arch = cursor.fetchone()
+            if existing_arch:
+                cursor.execute("""
+                    UPDATE monthly_reports
+                    SET student_name = ?, department = ?, total_days = ?, present_days = ?,
+                        absent_days = ?, attendance_percentage = ?, status_label = ?,
+                        flushed_at = CURRENT_TIMESTAMP
+                    WHERE id = ?
+                """, (
+                    s["name"],
+                    s["department"],
+                    s["total_days"],
+                    s["present_days"],
+                    s["absent_days"],
+                    s["attendance_percentage"],
+                    s["status"],
+                    existing_arch["id"],
+                ))
+            else:
+                cursor.execute("""
+                    INSERT INTO monthly_reports
+                    (student_id, student_name, subject, department, month_year, total_days, present_days, absent_days, attendance_percentage, status_label)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """, (
+                    s["student_id"],
+                    s["name"],
+                    s.get("subject", "General"),
+                    s["department"],
+                    s["month_year"],
+                    s["total_days"],
+                    s["present_days"],
+                    s["absent_days"],
+                    s["attendance_percentage"],
+                    s["status"]
+                ))
             archived_count += 1
 
     # Now flush raw records older than cutoff date
