@@ -1,3 +1,4 @@
+
 # Python
 __pycache__/
 *.py[cod]
@@ -31,3 +32,5 @@ oci-layout
 # OS
 .DS_Store
 Thumbs.db
+app/trainer.yml
+app/label_map.json
