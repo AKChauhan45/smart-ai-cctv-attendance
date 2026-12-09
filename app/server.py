@@ -55,6 +55,10 @@ from database import (
     get_setting,
     set_setting,
 )
+
+# Initialize database schema BEFORE importing modules (like face_engine) that query tables on startup
+init_db()
+
 from security import (
     is_production_env,
     get_runtime_secret_key,
@@ -93,8 +97,6 @@ def is_cloud_mode():
         or os.getenv("FLY_APP_NAME")
     )
 
-
-init_db()
 
 app = Flask(__name__, template_folder=TEMPLATES_DIR, static_folder=STATIC_DIR)
 app.secret_key = get_runtime_secret_key()
@@ -968,7 +970,8 @@ def toggle_session():
     subject = (data.get("subject") or "").strip()
     class_label = (data.get("class_label") or "").strip()
     camera_source = (data.get("camera_source") or "").strip()
-    timetable_id = data.get("timetable_id")
+    raw_tt_id = data.get("timetable_id")
+    timetable_id = int(raw_tt_id) if str(raw_tt_id or "").strip().isdigit() else None
 
     user = g.current_user
     if user["role"] == "teacher":

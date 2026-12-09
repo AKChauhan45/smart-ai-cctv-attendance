@@ -179,7 +179,11 @@ class FaceEngine:
             current_id = 1
             total_images = 0
 
-            db_students = get_all_students(include_inactive=True)
+            try:
+                db_students = get_all_students(include_inactive=True)
+            except Exception as e:
+                print(f"[TRAINER] Student DB lookup skipped during init: {e}")
+                db_students = []
             db_by_sid = {s["student_id"]: s for s in db_students}
             db_by_folder = {}
             for s in db_students:
